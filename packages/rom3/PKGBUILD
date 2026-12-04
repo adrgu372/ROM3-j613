@@ -1,14 +1,14 @@
 # ROM3 bootloader, downstream of Aura; ordinary updates refresh ESP Stage 2,
 # never enroll Stage 1.
 pkgname=rom3
-pkgver=1.0.0b17
+pkgver=1.0.0b19
 pkgrel=2
 pkgdesc='ROM3 Apple Silicon bootloader'
 arch=('aarch64')
 groups=('rom3-platform-apple-silicon')
 url='https://github.com/aurora-silicon/aura'
 license=('MIT' 'GPL-2.0-only')
-_commit=5a244b5bcbaf4a2751abea18dc0dd8e71c325e46
+_commit=b226aae125ac8ada2a227a786d1c57aeb9ac99f4
 # 1 once the pinned source has no monitor (aura#77); prepare() checks it. Such an
 # the bootloader moves the kernel into the CTXR window, so it requires a kernel
 # built with CONFIG_ARM64_CTXR_EXECMEM, which linux-rom3 provides.
@@ -25,8 +25,8 @@ options=('!strip' '!debug')
 source=("aura::git+$url.git#commit=$_commit" build-qualification.json validate-qualification.py
         0001-kboot-audio-card-idle-mask.patch
         rom3_source.png rom3_48.bin rom3_128.bin rom3_256.bin)
-sha256sums=('SKIP' '666fc8adaaec5708ce433d8dafc684a75376df90c1fcaf1d393cc41f3676b03b' 'd89f89a68105e4663bdf14bf9d4d70f3fad79538a4c566e8fae73c0b40a9be26'
-            '42ef14cebc0d06bb09781a297799fe30830953ecd14cf1e5164cf048ed45f0c2'
+sha256sums=('SKIP' '4bddbfacf303436df89aaaf6d0220e9c8f8bc9d36a53fed3588d9e2d2f017805' 'd89f89a68105e4663bdf14bf9d4d70f3fad79538a4c566e8fae73c0b40a9be26'
+            'a093964d7b78dad64f24286ffdad5ca32d81c5158dab4f2440d83b83534c484b'
             '6ccdbad376038dcd2db2f45683fa7ef7e61a381d7e56c99c6053bc2224b1c93a'
             'ffa0942996f3f50f02093aa1e2eba4c9eda80490905fcccbae6887ba3f085418'
             '9403ea6847b553518f0ed1e7055fe6d14ca2348b74a30255b1f052a9eaa95c3f'
@@ -47,7 +47,7 @@ check() {
   cd aura
   output=$(RUSTUP_TOOLCHAIN=1.99.0 sh tests/run-kboot-audio.sh)
   printf '%s\n' "$output"
-  grep -q 'kboot audio: 47 scenarios pass' <<<"$output"
+  grep -q 'kboot audio: 54 scenarios pass' <<<"$output"
 }
 
 build() {

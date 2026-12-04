@@ -1,0 +1,68 @@
+{
+  "candidate": "20261204.2",
+  "channel": "testing",
+  "board": "apple,j613",
+  "kernel": {
+    "package": "linux-rom3",
+    "version": "7.3.0.aurora1-53",
+    "release": "7.3.0-1-53-ARCH",
+    "upstream": "https://github.com/aurora-silicon/linux",
+    "commit": "ac0201f5287ab86dde65087f6698c60ac4ced08d"
+  },
+  "bootloader": {
+    "package": "rom3",
+    "version": "1.0.0b19-2",
+    "upstream": "https://github.com/aurora-silicon/aura",
+    "commit": "b226aae125ac8ada2a227a786d1c57aeb9ac99f4"
+  },
+  "expected_packages": {
+    "linux-rom3": "7.3.0.aurora1-53",
+    "linux-rom3-headers": "7.3.0.aurora1-53",
+    "rom3-userpages": "7.3.0.aurora1-53",
+    "rom3": "1.0.0b19-2",
+    "rom3-j613-meta": "1-15"
+  },
+  "features": [
+    "T8122 media scaler",
+    "J613 software camera indicator",
+    "T8122 ISP DART filter replay after deep sleep",
+    "T8122 SIO AES with 42-bit DMA",
+    "T8122 H15 Neural Engine",
+    "T8122 firmware-driven deep sleep and default S2R on J613",
+    "TAS2764 speaker amplifier restore across firmware S2R",
+    "T8122 NVMe, PCIe and Bluetooth resume hardening"
+  ],
+  "artifacts": {
+    "linux-rom3-7.3.0.aurora1-53-aarch64.pkg.tar.xz": "7bcd0a9fc61adeeea33cffd6dd4f8aa1b7ec48029656e78e5f051c0137b78b6c",
+    "linux-rom3-headers-7.3.0.aurora1-53-aarch64.pkg.tar.xz": "b64c84ce279d79ff4cef166c9aa02f4118b0f20ac5320188bae68347237cc345",
+    "rom3-userpages-7.3.0.aurora1-53-aarch64.pkg.tar.xz": "3b0f3da9f9670bb1a33424ed4d67de3d50a86357c50875476fc198dc4c56afb3",
+    "rom3-1.0.0b19-2-aarch64.pkg.tar.xz": "e42781a5cd8d018bf4bb8db384165ce37309c163fbd62165a67442b8967c6070",
+    "rom3-j613-meta-1-15-any.pkg.tar.xz": "182cd198511eb64aa4988702eb66125774a5a773a5acf6ade8fa68b3fdaefe28"
+  },
+  "host_validation": {
+    "kernel_build": "passed",
+    "required_kernel_modules_present": "passed",
+    "dtb_feature_properties_present": "passed",
+    "bluetooth_resume_notifier": "passed including drop-quirk negative control",
+    "bootloader_audio_scenarios": "54/54 passed plus nospace",
+    "bootloader_logo_verification": "passed",
+    "stage2_generation": {
+      "status": "passed",
+      "kernel_release": "7.3.0-1-53-ARCH",
+      "sha256": "4d6329e2f7ea35f2275b87c49066f504c3ead384bd50bcb2b966be782a42250c"
+    }
+  },
+  "hardware_validation": {
+    "live_install": "packages installed and Stage 2 staged; reboot pending",
+    "cold_boot": "pending",
+    "display": "pending",
+    "gpu": "pending",
+    "audio_and_speaker_safety": "pending",
+    "camera": "pending",
+    "scaler": "pending",
+    "aes": "pending",
+    "ane_device": "pending",
+    "s2r": "pending",
+    "nvme_pcie_bluetooth_resume": "pending"
+  }
+}

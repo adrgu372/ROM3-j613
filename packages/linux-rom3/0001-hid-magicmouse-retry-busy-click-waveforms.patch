@@ -8,14 +8,14 @@ during resume. Retry that transient error for a short bounded period. If
 the actuator is still busy, return it to firmware control but keep
 host-driven feedback enabled so the next click can take it again.
 ---
- drivers/hid/hid-magicmouse.c | 27 ++++++++++++++++++++++++---
- 1 file changed, 24 insertions(+), 3 deletions(-)
+ drivers/hid/hid-magicmouse.c | 22 ++++++++++++++++++++--
+ 1 file changed, 20 insertions(+), 2 deletions(-)
 
 diff --git a/drivers/hid/hid-magicmouse.c b/drivers/hid/hid-magicmouse.c
-index 000000000000..111111111111 100644
 --- a/drivers/hid/hid-magicmouse.c
 +++ b/drivers/hid/hid-magicmouse.c
-@@ -1828,6 +1828,6 @@ static void magicmouse_haptic_pulses(struct magicmouse_sc *msc, u16 usage,
+@@ -2311,7 +2311,7 @@ static void magicmouse_haptic_pulses(struct magicmouse_sc *msc, u16 usage,
+ {
  	struct hid_device *actuator;
  	u8 strength, softness, gap;
 -	unsigned int i;
@@ -23,10 +23,10 @@ index 000000000000..111111111111 100644
  	int ret;
  
  	if (!pulses)
-@@ -1862,11 +1862,27 @@ static void magicmouse_haptic_pulses(struct magicmouse_sc *msc, u16 usage,
- 
+@@ -2351,11 +2351,27 @@ static void magicmouse_haptic_pulses(struct magicmouse_sc *msc, u16 usage,
  	for (i = 0; i < pulses; i++) {
- 		ret = apple_taptic_send(actuator, usage, strength, softness);
+ 		ret = magicmouse_taptic_play(msc, actuator, usage, strength,
+ 					     softness);
 +		/*
 +		 * The actuator may still be resuming when the first click
 +		 * arrives. Give the transport a short bounded window instead
@@ -34,8 +34,8 @@ index 000000000000..111111111111 100644
 +		 */
 +		for (retries = 0; ret == -EBUSY && retries < 5; retries++) {
 +			msleep(20);
-+			ret = apple_taptic_send(actuator, usage, strength,
-+						softness);
++			ret = magicmouse_taptic_play(msc, actuator, usage,
++						     strength, softness);
 +		}
  		if (ret) {
  			hid_warn(msc->hdev,
