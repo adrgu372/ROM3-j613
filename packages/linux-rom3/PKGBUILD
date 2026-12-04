@@ -6,13 +6,13 @@
 
 _auroraver=7.3.0
 _aurorarel=1
-pkgrel=46
+pkgrel=53
 
-# Immutable pin on aurora-silicon/linux release/7.3.0-41. Every bump is a
-# PR that moves _commit; its cold-boot qualification is recorded in
-# the PR's attached qualification evidence before channel publication.
-_commit=87a5f8f0e6e8e037a32aa0dc51a4a3bb06c29dd6
-_sha256=85bf0bc0f0e9ae2351dfc2fd09f45fdda85380078a59739543ab8814785b23a4
+# Testing-candidate pin on aurora-silicon/linux main. This is not a stable
+# override pin: promote it only after the J613 live-system checks and a
+# subsequent cold boot are recorded for this exact commit.
+_commit=ac0201f5287ab86dde65087f6698c60ac4ced08d
+_sha256=bfa11c9eabbb5ec78a2fecbda48335e627493285203aed6d05b5be390808ea53
 
 # 1 with a kernel pin whose configuration resolves CONFIG_ARM64_CTXR_EXECMEM=y
 # (aurora-silicon/linux#985), which keeps every kernel code page inside the
@@ -34,7 +34,7 @@ fi
 # DisplayPort audio needs the T8140 SIO tables (aura/pull/122). 1.0.0b12:
 # with the T8140 fabric power states (linux#1298) only aura/pull/190 enables
 # the encoder's whole power-domain chain.
-_aura_version=1.0.0b12
+_aura_version=1.0.0b19
 
 # The DT ABI generation this kernel's trees use and need (dtb-abi, installed as
 # /usr/lib/modules/<release>/dtb-abi). update-m1n1 refuses to put newer-
@@ -60,24 +60,18 @@ options=('!strip')
 source=(validate-config.py "linux-${_commit}.tar.gz::https://codeload.github.com/aurora-silicon/linux/tar.gz/${_commit}"
         rust-toolchain.toml bindgen-kernel.py config 50-rom3-user4k.cfg rom3-userpages.hook
         dtb-abi
-        linux-t8122-pmp-fix.patch
-        linux-t8122-map-fix.patch
-        linux-t8122-j613-mca-sense-edge.patch
-        linux-apple-sio-protocol10.patch
-        0001-hid-magicmouse-retry-busy-click-waveforms.patch)
+        0001-hid-magicmouse-retry-busy-click-waveforms.patch
+        0002-bluetooth-bcm4377-disable-core-suspend-notifier.patch)
 sha256sums=('534214d07ad388822b3d7ca2b63efce988c1424131329775479ebbd7552715b0'
-            '85bf0bc0f0e9ae2351dfc2fd09f45fdda85380078a59739543ab8814785b23a4'
+            'bfa11c9eabbb5ec78a2fecbda48335e627493285203aed6d05b5be390808ea53'
             '76cef34049e1e22be3abc0c9a457c381f8cdcf7ac419322c928555d269f0be08'
             '84a03d5fea19cae243c89f50c1736c639622d25d4d1de8d7d53ebd8f603c0f62'
             '12a712faddcd8d624b28641b63187796e29732d34fb18d0b3a037443b74c3dcc'
             'b86211fd96d5f38ff12c97287dbce273b4e610ae9f35ece151472fefc4cb8efc'
             '8e83c554006824a70ed92c3348d0150a63660bced27e10d3c19aa75f70112598'
             '4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865'
-            '5243ba504b4e5824ef7395878c62beb4300ac205818c1614cc99082c77c617dc'
-            'b5b84bc6acc012602fb4bedb4c21843bf8cc77a6ced979b752568749922cf5b4'
-            '097788d07bbe6a6b94fe49972da36b64b86f1e4f9e4f08d311a5868c03c37f1c'
-            '3272fd2e51b228a34c3a88adf73b520ba713cc352ea330ccd03d38ef668788ff'
-            '740198b35b5b5bc3ef4c35f9884bf0a40f5de216f45515b241b7cdb99573478d')
+            '42d17b70e4c6c2bd20b4f9d0fb1230c393dc83b73a1f216a51e1c1127e331cbd'
+            'c959b1c89b4573d0b9b4ceb29988292515af8d71545bd253ee58f1113d0f6aaf')
 
 
 # Kbuild takes ARCH literally and knows arm64, not aarch64.

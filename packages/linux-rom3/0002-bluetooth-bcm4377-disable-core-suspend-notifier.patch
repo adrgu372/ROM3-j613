@@ -1,0 +1,248 @@
+From 49e3479b4b0b51efcf978e599242c8dcfc8cb6e4 Mon Sep 17 00:00:00 2001
+From: Satya Benson <satya@benson.earth>
+Date: Fri, 4 Dec 2026 01:45:14 -0500
+Subject: [PATCH 1/2] Bluetooth: hci_bcm4377: disable core PM suspend notifier
+
+bcm4377_suspend() and bcm4377_resume() already invoke hci_suspend_dev()
+and hci_resume_dev() directly, and after a power-loss sleep
+bcm4377_resume() intentionally defers firmware reboot and
+hci_resume_dev() to bcm4377_power_lost_work() on system_freezable_wq so
+that HCI resume commands run only once the firmware is live again.
+
+Because HCI_QUIRK_NO_SUSPEND_NOTIFIER was not set before
+hci_register_dev(), the Bluetooth core also registered
+hci_suspend_notifier(). On PM_POST_SUSPEND, immediately after
+suspend_thaw_processes(), hci_suspend_notifier() raced
+bcm4377_power_lost_work() to call hci_resume_dev(). Whenever the PM
+notifier acquired hci_req_sync_lock() first, hci_resume_sync() sent
+event-mask, scan-enable, and background-scan HCI commands (0x0c01,
+0x0c1a, 0x202d, 0x2041) to a controller still in boot ROM, stalling
+suspend exit for ~8.6 s with repeated -110 command timeouts and clearing
+hdev->suspended before bcm4377_power_lost_work() could restore state.
+
+Set HCI_QUIRK_NO_SUSPEND_NOTIFIER in bcm4377_probe() before
+hci_register_dev(), matching drivers such as mt7932_bt_pcie that drive
+hci_suspend_dev()/hci_resume_dev() from their own PCI PM callbacks. Add
+a host test and drop-quirk negative control verifying the quirk is set
+before registration.
+
+Signed-off-by: Satya Benson <satya@benson.earth>
+---
+ drivers/bluetooth/hci_bcm4377.c               |   2 +
+ tools/asahi/bcm4377-suspend-notifier-tests.py | 150 ++++++++++++++++++
+ tools/asahi/run-host-tests.py                 |   2 +
+ 3 files changed, 154 insertions(+)
+ create mode 100755 tools/asahi/bcm4377-suspend-notifier-tests.py
+
+diff --git a/drivers/bluetooth/hci_bcm4377.c b/drivers/bluetooth/hci_bcm4377.c
+index 465e66527049..67786696e36b 100644
+--- a/drivers/bluetooth/hci_bcm4377.c
++++ b/drivers/bluetooth/hci_bcm4377.c
+@@ -3286,6 +3286,8 @@ static int bcm4377_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+ 		hci_set_quirk(hdev, HCI_QUIRK_BROKEN_LE_CODED);
+ 	if (bcm4377->hw->broken_le_ext_adv_report_phy)
+ 		hci_set_quirk(hdev, HCI_QUIRK_FIXUP_LE_EXT_ADV_REPORT_PHY);
++	/* System sleep suspends and resumes HCI from bcm4377_suspend()/resume(). */
++	hci_set_quirk(hdev, HCI_QUIRK_NO_SUSPEND_NOTIFIER);
+ 
+ 	hci_set_brcm_capable(hdev);
+ 
+diff --git a/tools/asahi/bcm4377-suspend-notifier-tests.py b/tools/asahi/bcm4377-suspend-notifier-tests.py
+new file mode 100755
+index 000000000000..7c02a9c1069f
+--- /dev/null
++++ b/tools/asahi/bcm4377-suspend-notifier-tests.py
+@@ -0,0 +1,150 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-only OR MIT
++"""Verify bcm4377_probe() disables the core PM suspend notifier before registration."""
++
++import argparse
++from pathlib import Path
++import re
++import subprocess
++import tempfile
++
++PREFIX = r'''
++#include <assert.h>
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <stdio.h>
++
++enum {
++	HCI_QUIRK_BROKEN_MWS_TRANSPORT_CONFIG,
++	HCI_QUIRK_BROKEN_EXT_SCAN,
++	HCI_QUIRK_BROKEN_LE_CODED,
++	HCI_QUIRK_FIXUP_LE_EXT_ADV_REPORT_PHY,
++	HCI_QUIRK_NO_SUSPEND_NOTIFIER,
++};
++
++struct notifier_block {
++	int (*notifier_call)(struct notifier_block *nb, unsigned long action, void *data);
++};
++
++struct hci_dev {
++	unsigned long quirks;
++	struct notifier_block suspend_notifier;
++};
++
++struct bcm4377_hw {
++	bool broken_mws_transport_config;
++	bool broken_ext_scan;
++	bool broken_le_coded;
++	bool broken_le_ext_adv_report_phy;
++};
++
++struct bcm4377_data {
++	const struct bcm4377_hw *hw;
++};
++
++static unsigned int pm_notifier_registrations;
++
++static void hci_set_quirk(struct hci_dev *hdev, unsigned long bit)
++{
++	hdev->quirks |= 1UL << bit;
++}
++
++static bool hci_test_quirk(struct hci_dev *hdev, unsigned long bit)
++{
++	return !!(hdev->quirks & (1UL << bit));
++}
++
++static int hci_suspend_notifier(struct notifier_block *nb, unsigned long action, void *data)
++{
++	(void)nb;
++	(void)action;
++	(void)data;
++	return 0;
++}
++
++static int register_pm_notifier(struct notifier_block *nb)
++{
++	assert(nb && nb->notifier_call == hci_suspend_notifier);
++	pm_notifier_registrations++;
++	return 0;
++}
++'''
++
++SUFFIX = r'''
++int main(void)
++{
++	static const struct bcm4377_hw variants[] = {
++		{ false, false, false, false },
++		{ true, true, true, true },
++	};
++
++	for (size_t i = 0; i < sizeof(variants) / sizeof(variants[0]); i++) {
++		struct bcm4377_data data = { .hw = &variants[i] };
++		struct bcm4377_data *bcm4377 = &data;
++		struct hci_dev dev = {};
++		struct hci_dev *hdev = &dev;
++
++		pm_notifier_registrations = 0;
++		/* QUIRKS */
++		assert(hci_register_suspend_notifier(hdev) == 0);
++		assert(pm_notifier_registrations == 0);
++		assert(hdev->suspend_notifier.notifier_call == NULL);
++	}
++	puts("PASS: bcm4377 disables hci_suspend_notifier before hci_register_dev");
++	return 0;
++}
++'''
++
++
++def extract_fn(source, name):
++    match = re.search(
++        r"^(?:static )?int " + name + r"\([^;]*?\)\n\{", source, re.M | re.S
++    )
++    assert match, name
++    pos = source.index("{", match.start()) + 1
++    depth = 1
++    while depth:
++        depth += (source[pos] == "{") - (source[pos] == "}")
++        pos += 1
++    return source[match.start():pos] + "\n"
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--mutation", choices=["drop-quirk"])
++    args = parser.parse_args()
++
++    root = Path(__file__).resolve().parents[2]
++    driver = (root / "drivers/bluetooth/hci_bcm4377.c").read_text()
++    hci_core = (root / "net/bluetooth/hci_core.c").read_text()
++
++    probe_match = re.search(
++        r"(\tif \(bcm4377->hw->broken_mws_transport_config\).*?)\n\thci_set_brcm_capable\(hdev\);.*?\n\tret = hci_register_dev\(hdev\);",
++        driver,
++        re.M | re.S,
++    )
++    assert probe_match, "could not locate quirk block before hci_register_dev()"
++    quirks = probe_match.group(1)
++
++    if args.mutation == "drop-quirk":
++        target = "\thci_set_quirk(hdev, HCI_QUIRK_NO_SUSPEND_NOTIFIER);\n"
++        assert target in quirks, "HCI_QUIRK_NO_SUSPEND_NOTIFIER not set in probe"
++        quirks = quirks.replace(target, "", 1)
++
++    register_fn = extract_fn(hci_core, "hci_register_suspend_notifier")
++    code = PREFIX + register_fn + SUFFIX.replace("/* QUIRKS */", quirks)
++
++    with tempfile.TemporaryDirectory() as tmp:
++        src = Path(tmp) / "test.c"
++        exe = Path(tmp) / "test"
++        src.write_text(code)
++        subprocess.run(
++            ["cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)],
++            check=True,
++        )
++        subprocess.run([str(exe)], check=True)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tools/asahi/run-host-tests.py b/tools/asahi/run-host-tests.py
+index 497e690a65f8..667368b99585 100644
+--- a/tools/asahi/run-host-tests.py
++++ b/tools/asahi/run-host-tests.py
+@@ -235,6 +235,8 @@ def mutations(flag, names, base, expect=KILL):
+                                    'unlocked-recovery-reset', 'resume-mmio-guard',
+                                    'rom-present-guard'), out(), PASS),
+     'bcm4377-sleep-config-tests.py': [([], PASS)],
++    'bcm4377-suspend-notifier-tests.py': [([], PASS)]
++        + mutations('--mutation', ('drop-quirk',), []),
+     'brcmf-assoc-tests.py': [(out('--output'), PASS)]
+         + mutations('--mutation', ('short-ie', 'header-length', 'skb-capacity', 'cmplt-header'), out('--output')),
+     'brcmf-bss-tests.py': [(out(), PASS)],
+
+From 2a11935d4cfaea2d75f64189699309f51ccd1527 Mon Sep 17 00:00:00 2001
+From: Satya Benson <satya@benson.earth>
+Date: Fri, 4 Dec 2026 02:13:01 -0500
+Subject: [PATCH 2/2] tools/asahi: return bcm4377 test exit status via
+ SystemExit
+
+Do not wrap a failing test binary exit in subprocess.CalledProcessError
+so run-host-tests.py records the drop-quirk assertion failure directly
+instead of seeing a Python traceback. Keep check=True for the C
+compiler.
+
+Signed-off-by: Satya Benson <satya@benson.earth>
+---
+ tools/asahi/bcm4377-suspend-notifier-tests.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tools/asahi/bcm4377-suspend-notifier-tests.py b/tools/asahi/bcm4377-suspend-notifier-tests.py
+index 7c02a9c1069f..437f6481a961 100755
+--- a/tools/asahi/bcm4377-suspend-notifier-tests.py
++++ b/tools/asahi/bcm4377-suspend-notifier-tests.py
+@@ -143,7 +143,7 @@ def main():
+             ["cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", str(src), "-o", str(exe)],
+             check=True,
+         )
+-        subprocess.run([str(exe)], check=True)
++        raise SystemExit(subprocess.run([str(exe)]).returncode)
+ 
+ 
+ if __name__ == "__main__":

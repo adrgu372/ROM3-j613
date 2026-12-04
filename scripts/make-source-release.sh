@@ -9,7 +9,7 @@ output=${ROM3_SOURCE_OUTPUT_DIR:-"$root/artifacts/source-$tag"}
 
 boot_repo=${AURA_SOURCE_REPO:-/home/adi/aura-b17-work}
 boot_patch=$root/packages/rom3/0001-kboot-audio-card-idle-mask.patch
-kernel_upstream_dir=${KERNEL_SOURCE_DIR:-/home/adi/aurora-kernel-build/alarm-aurora/packages/linux-aurora}
+kernel_upstream_dir=${KERNEL_SOURCE_DIR:-$root/packages/linux-rom3}
 kernel_dir=$root/packages/linux-rom3
 kernel_pkgbuild=$root/packages/linux-rom3/PKGBUILD
 boot_pkgbuild=$root/packages/rom3/PKGBUILD
@@ -53,7 +53,7 @@ git -C "$root" archive --format=tar.gz \
     -o "$output/rom3-j613-source-$commit.tar.gz" HEAD
 
 mkdir -p "$temporary/rom3"
-git -C "$boot_repo" archive v1.0.0b17 | tar -x -C "$temporary/rom3"
+git -C "$boot_repo" archive "v${boot_pkgver}" | tar -x -C "$temporary/rom3"
 patch -d "$temporary/rom3" -Np1 < "$boot_patch"
 cp "$root/packages/rom3/PKGBUILD" "$root/packages/rom3/build-qualification.json" \
     "$boot_patch" "$temporary/rom3/"
