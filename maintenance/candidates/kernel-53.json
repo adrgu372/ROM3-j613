@@ -35,7 +35,7 @@
   "artifacts": {
     "linux-rom3-7.3.0.aurora1-53-aarch64.pkg.tar.xz": "7bcd0a9fc61adeeea33cffd6dd4f8aa1b7ec48029656e78e5f051c0137b78b6c",
     "linux-rom3-headers-7.3.0.aurora1-53-aarch64.pkg.tar.xz": "b64c84ce279d79ff4cef166c9aa02f4118b0f20ac5320188bae68347237cc345",
-    "rom3-userpages-7.3.0.aurora1-53-aarch64.pkg.tar.xz": "62d46c3f274ffb61d2dc1282dc6820e3d67fcfa0cde0dc31b6c417fbcb1f9f1c",
+    "rom3-userpages-7.3.0.aurora1-53-aarch64.pkg.tar.xz": "3b0f3da9f9670bb1a33424ed4d67de3d50a86357c50875476fc198dc4c56afb3",
     "rom3-1.0.0b19-2-aarch64.pkg.tar.xz": "e42781a5cd8d018bf4bb8db384165ce37309c163fbd62165a67442b8967c6070",
     "rom3-j613-meta-1-15-any.pkg.tar.xz": "182cd198511eb64aa4988702eb66125774a5a773a5acf6ade8fa68b3fdaefe28"
   },
@@ -53,7 +53,7 @@
     }
   },
   "hardware_validation": {
-    "live_install": "pending",
+    "live_install": "packages installed and Stage 2 staged; reboot pending",
     "cold_boot": "pending",
     "display": "pending",
     "gpu": "pending",

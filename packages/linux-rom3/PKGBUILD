@@ -327,8 +327,8 @@ package_rom3-userpages() {
   depends=(glibc)
   options=(strip)
   provides=("rom3-userpages=$pkgver-$pkgrel")
-  conflicts=('rom3-userpages')
-  replaces=('rom3-userpages')
+  conflicts=('rom3-userpages' 'aurora-userpages')
+  replaces=('rom3-userpages' 'aurora-userpages')
 
   cd $_srcname
   install -Dm755 tools/aurora-userpages/userpages "$pkgdir/usr/bin/userpages"

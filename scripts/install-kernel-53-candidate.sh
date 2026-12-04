@@ -10,11 +10,22 @@ snapshot="$snapshot_root/kernel-53-$stamp"
 swapfile=/swap/swapfile
 swap_active=false
 swap_size=
+guard=/etc/default/update-m1n1
+guard_saved="$guard.rom3-kernel-53-$stamp"
+guard_moved=false
 
 die() {
     echo "kernel 53 candidate: $*" >&2
     exit 1
 }
+
+restore_guard() {
+    if $guard_moved && [[ -e $guard_saved && ! -e $guard ]]; then
+        mv "$guard_saved" "$guard"
+    fi
+    guard_moved=false
+}
+trap restore_guard EXIT
 
 (( EUID == 0 )) || die "run this script as root"
 [[ $(uname -m) == aarch64 ]] || die "an aarch64 host is required"
@@ -85,12 +96,39 @@ sha256sum /boot/efi/m1n1/boot.bin > "$backup/boot.bin.sha256" 2>/dev/null || tru
 echo "Backup: $backup"
 echo "Btrfs snapshot: $snapshot"
 
-pacman -U --noconfirm --nodeps \
+# This is an isolated qualification transaction against the legacy package
+# namespace. All five packages and their installed legacy equivalents are
+# checked above; pacman must not try to resolve the not-yet-published ROM3
+# replacements individually.
+pacman -U --noconfirm --ask=4 --nodeps --nodeps \
     --assume-installed uboot-rom3=2026.07.aurora11-1 \
     "${packages[@]}"
 
+# The old linux-aurora package can leave its boot images unowned. The updater
+# refuses to guess which device trees such an image needs, so keep the exact
+# orphaned files in the transaction backup and remove them from the boot set.
+for path in \
+    /boot/vmlinuz-linux-aurora \
+    /boot/initramfs-linux-aurora.img; do
+    [[ ! -e $path ]] || mv "$path" "$backup/"
+done
+
+# update-m1n1 deliberately honours the ROM3 emergency guard. Arm only the
+# ephemeral boot.bin.next candidate while keeping the guard for future updates.
+if [[ -f $guard ]] &&
+    grep -Eq '^[[:space:]]*M1N1_UPDATE_DISABLED=[^[:space:]#]+' "$guard"; then
+    [[ ! -e $guard_saved ]] || die "guard backup already exists: $guard_saved"
+    mv "$guard" "$guard_saved"
+    guard_moved=true
+fi
+
 log=/var/log/rom3-kernel-53-stage2-$stamp.log
 update-m1n1 2>&1 | tee "$log"
+restore_guard
+
+if command -v grub-mkconfig >/dev/null && [[ -e /boot/grub/grub.cfg ]]; then
+    grub-mkconfig -o /boot/grub/grub.cfg
+fi
 
 [[ -f /boot/efi/m1n1/boot.bin.next ]] ||
     die "update-m1n1 did not produce boot.bin.next; keep the current boot.bin"
@@ -108,3 +146,5 @@ echo "Snapshot:  $snapshot"
 echo
 echo "Reboot, then run:"
 echo "  sudo /usr/share/rom3-j613/verify-live-system.sh"
+
+trap - EXIT

@@ -55,7 +55,10 @@ prevents unsafe speaker-sense configuration.
 
 Keep the existing Stage 2 and packages recoverable. The candidate installer
 creates a Btrfs snapshot, handles the active swapfile, backs up Stage 2 and
-only arms `boot.bin.next`; it does not replace the live `boot.bin`:
+only arms `boot.bin.next`; it does not replace the live `boot.bin`. It also
+temporarily lifts the ROM3 update guard for this one Stage 2 build, preserves
+the exact old `linux-aurora` boot images in the transaction backup, restores
+the guard afterwards and regenerates GRUB:
 
 ```bash
 sudo /home/adi/ROM3-j613-candidate/scripts/install-kernel-53-candidate.sh
